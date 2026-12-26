@@ -14,14 +14,8 @@ clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
 @st.cache_resource
 def load_model():
-    inp = layers.Input(shape=(224, 224, 3))
-    x = layers.RandomFlip("horizontal")(inp)
-    base = EfficientNetB0(weights=None, include_top=False)(x)
-    out = layers.Dense(4, activation='softmax')(layers.Dropout(0.3)(layers.GlobalAveragePooling2D()(base)))
-    m = models.Model(inp, out)
-    data = np.load('eff_weights_final.npz')
-    m.set_weights([data[f"w_{i}"].astype(np.float32) for i in range(len(data.files))])
-    return m
+    return tf.keras.models.load_model('eff_model.h5', compile=False)
+
 
 def generate_gradcam(model, img_array, pred_index):
     eff_layer = model.get_layer('efficientnetb0')
