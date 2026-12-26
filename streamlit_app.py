@@ -3,8 +3,6 @@ import numpy as np
 import streamlit as st
 from PIL import Image
 import tensorflow as tf
-from tensorflow.keras import layers, models
-from tensorflow.keras.applications import EfficientNetB0
 from tensorflow.keras.applications.efficientnet import preprocess_input
 from skimage.feature import graycomatrix, graycoprops
 
@@ -14,14 +12,7 @@ clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
 @st.cache_resource
 def load_model():
-    inp = layers.Input(shape=(224, 224, 3))
-    x = layers.RandomFlip("horizontal")(inp)
-    base = EfficientNetB0(weights=None, include_top=False)(x)
-    out = layers.Dense(4, activation='softmax')(layers.Dropout(0.3)(layers.GlobalAveragePooling2D()(base)))
-    m = models.Model(inp, out)
-    data = np.load('eff_weights.npz')
-    m.set_weights([data[f"w_{i}"].astype(np.float32) for i in range(len(data.files))])
-    return m
+    return tf.keras.models.load_model('eff_model.keras')
 
 def generate_gradcam(model, img_array, pred_index):
     eff_layer = model.get_layer('efficientnetb0')
@@ -57,6 +48,9 @@ if uploaded_file is not None:
     pred_idx = int(np.argmax(probs))
     pred_label = CLASSES[pred_idx]
     max_conf = float(probs[pred_idx]) * 100
+    
+    normal_prob = float(probs[3]) * 100
+    pathology_prob = 100.0 - normal_prob
 
     try:
         hm = cv2.resize(generate_gradcam(model, inp_tf, pred_idx), (224, 224))
@@ -65,7 +59,7 @@ if uploaded_file is not None:
     except Exception:
         overlay = rgb
 
-    glcm = graycomatrix(enhanced, distances=[1, 3], angles=[0, np.pi/4], levels=256, symmetric=True, normed=True)
+    glcm = graycomatrix(resized, distances=[1, 3], angles=[0, np.pi/4], levels=256, symmetric=True, normed=True)
     contrast = float(np.mean(graycoprops(glcm, 'contrast')))
     homogeneity = float(np.mean(graycoprops(glcm, 'homogeneity')))
     energy = float(np.mean(graycoprops(glcm, 'energy')))
@@ -76,13 +70,18 @@ if uploaded_file is not None:
     with col2:
         st.image(overlay, caption="Grad-CAM Visual Attention", use_container_width=True)
     with col3:
-        st.subheader(f"Diagnosis: {pred_label}")
-        if max_conf >= 75.0:
-            st.success(f"Clinical Safety Gate: APPROVED ({max_conf:.2f}% >= 75%)")
+        if pred_label == 'Normal' and pathology_prob > normal_prob:
+            st.subheader("Stage-1 Triage: Abnormality Detected")
+            st.warning(f"Clinical Safety Gate: REFERRED TO RADIOLOGIST (Pathology Risk: {pathology_prob:.2f}% > Normal: {normal_prob:.2f}%)")
         else:
-            st.warning(f"Clinical Safety Gate: REFERRED TO RADIOLOGIST ({max_conf:.2f}% < 75%)")
+            st.subheader(f"Diagnosis: {pred_label}")
+            if max_conf >= 75.0:
+                st.success(f"Clinical Safety Gate: APPROVED ({max_conf:.2f}% >= 75%)")
+            else:
+                st.warning(f"Clinical Safety Gate: REFERRED TO RADIOLOGIST ({max_conf:.2f}% < 75%)")
+        
         st.write("**Class Probabilities:**")
         for i, cls_name in enumerate(CLASSES):
             st.progress(float(probs[i]), text=f"{cls_name}: {probs[i]*100:.2f}%")
-        st.write("**GLCM Radiomics Texture:**")
+        st.write("**GLCM Radiomics Texture (Raw Parenchyma):**")
         st.text(f"Contrast: {contrast:.2f} | Homogeneity: {homogeneity:.4f} | Energy: {energy:.4f}")
