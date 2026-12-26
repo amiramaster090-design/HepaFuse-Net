@@ -16,11 +16,11 @@ clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 def load_model():
     base_model = EfficientNetB0(weights=None, include_top=False, input_shape=(224, 224, 3))
     x = layers.GlobalAveragePooling2D()(base_model.output)
+    x = layers.Dense(128, activation='relu')(x)
     x = layers.Dropout(0.3)(x)
     outputs = layers.Dense(4, activation='softmax')(x)
     model = models.Model(inputs=base_model.input, outputs=outputs)
     
-    # تحميل الأوزان من ملف eff_weights.npz الموجود في GitHub
     data = np.load('eff_weights.npz', allow_pickle=True)
     weights = [data[k] for k in sorted(data.files, key=lambda x: int(x.split('_')[-1]))]
     model.set_weights(weights)
