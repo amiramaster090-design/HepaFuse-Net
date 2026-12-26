@@ -3,9 +3,9 @@ import numpy as np
 import streamlit as st
 from PIL import Image
 import tensorflow as tf
+from tensorflow.keras import layers, models
 from tensorflow.keras.applications import EfficientNetB0
 from tensorflow.keras.applications.efficientnet import preprocess_input
-from tensorflow.keras import layers, models
 from skimage.feature import graycomatrix, graycoprops
 
 st.set_page_config(page_title="HepaFuse-Net Clinical AI", layout="wide")
@@ -14,23 +14,24 @@ clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
 @st.cache_resource
 def load_model():
-    base_model = EfficientNetB0(weights=None, include_top=False, input_shape=(224, 224, 3))
-    x = layers.GlobalAveragePooling2D()(base_model.output)
-    x = layers.Dense(128, activation='relu')(x)
-    x = layers.Dropout(0.3)(x)
-    outputs = layers.Dense(4, activation='softmax')(x)
-    model = models.Model(inputs=base_model.input, outputs=outputs)
-    
-    data = np.load('eff_weights.npz', allow_pickle=True)
-    weights = [data[k] for k in sorted(data.files, key=lambda x: int(x.split('_')[-1]))]
-    model.set_weights(weights)
-    return model
+    inp = layers.Input(shape=(224, 224, 3))
+    x = layers.RandomFlip("horizontal")(inp)
+    base = EfficientNetB0(weights=None, include_top=False)(x)
+    out = layers.Dense(4, activation='softmax')(layers.Dropout(0.3)(layers.GlobalAveragePooling2D()(base)))
+    m = models.Model(inp, out)
+    data = np.load('eff_weights.npz')
+    m.set_weights([data[f"w_{i}"].astype(np.float32) for i in range(len(data.files))])
+    return m
 
 def generate_gradcam(model, img_array, pred_index):
-    last_conv = model.get_layer('top_conv')
-    grad_model = tf.keras.models.Model(model.inputs, [last_conv.output, model.output])
+    eff_layer = model.get_layer('efficientnetb0')
+    last_conv = eff_layer.get_layer('top_conv')
+    grad_model = tf.keras.models.Model(eff_layer.inputs, [last_conv.output, eff_layer.output])
     with tf.GradientTape() as tape:
-        conv_out, preds = grad_model(img_array)
+        conv_out, eff_out = grad_model(img_array)
+        x = model.layers[-3](eff_out)
+        x = model.layers[-2](x, training=False)
+        preds = model.layers[-1](x)
         loss = preds[:, pred_index]
     grads = tape.gradient(loss, conv_out)
     pooled_grads = tf.reduce_mean(grads, axis=(0, 1, 2))
