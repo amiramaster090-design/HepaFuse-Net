@@ -19,7 +19,7 @@ def load_model():
     base = EfficientNetB0(weights=None, include_top=False)(x)
     out = layers.Dense(4, activation='softmax')(layers.Dropout(0.3)(layers.GlobalAveragePooling2D()(base)))
     m = models.Model(inp, out)
-    data = np.load('eff_weights.npz')
+    data = np.load('eff_weights_final.npz')
     m.set_weights([data[f"w_{i}"].astype(np.float32) for i in range(len(data.files))])
     return m
 
