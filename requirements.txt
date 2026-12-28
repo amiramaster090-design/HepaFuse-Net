@@ -1,11 +1,5 @@
 streamlit
-streamlit
-tensorflow==2.18.0
-opencv-python-headless
-pillow
-numpy
-scikit-image
-gdown
+tensorflow
 opencv-python-headless
 pillow
 numpy
