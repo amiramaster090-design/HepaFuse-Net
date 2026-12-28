@@ -42,9 +42,10 @@ model = load_model()
 uploaded_file = st.file_uploader("Upload Liver Ultrasound Image (PNG, JPG, BMP)", type=["png", "jpg", "jpeg", "bmp"])
 
 if uploaded_file is not None:
-    image = Image.open(uploaded_file).convert("RGB")
+       image = Image.open(uploaded_file).convert("RGB")
     img_np = np.array(image)
     gray = cv2.cvtColor(img_np, cv2.COLOR_RGB2GRAY)
+
     resized = cv2.resize(gray, (224, 224))
     enhanced = clahe.apply(resized)
     rgb = cv2.cvtColor(enhanced, cv2.COLOR_GRAY2RGB)
