@@ -1,10 +1,10 @@
+import os
+import gdown
 import cv2
 import numpy as np
 import streamlit as st
 from PIL import Image
 import tensorflow as tf
-from tensorflow.keras import layers, models
-from tensorflow.keras.applications import EfficientNetB0
 from tensorflow.keras.applications.efficientnet import preprocess_input
 from skimage.feature import graycomatrix, graycoprops
 
@@ -14,8 +14,11 @@ clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
 
 @st.cache_resource
 def load_model():
-    return tf.keras.models.load_model('eff_model.h5', compile=False)
-
+    model_path = 'eff_model.keras'
+    if not os.path.exists(model_path):
+        file_id = '1IXUdaCmpnIpWNr0z5oSIBCASN3XFpT_Z'
+        gdown.download(id=file_id, output=model_path, quiet=False)
+    return tf.keras.models.load_model(model_path, compile=False)
 
 def generate_gradcam(model, img_array, pred_index):
     eff_layer = model.get_layer('efficientnetb0')
