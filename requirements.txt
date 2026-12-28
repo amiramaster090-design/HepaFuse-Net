@@ -1,6 +1,7 @@
 streamlit
 tensorflow
 opencv-python-headless
-scikit-image
+pillow
 numpy
-Pillow
+scikit-image
+gdown
