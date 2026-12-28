@@ -3,7 +3,6 @@ import gdown
 import cv2
 import numpy as np
 import streamlit as st
-from PIL import Image
 import tensorflow as tf
 from tensorflow.keras.applications.efficientnet import preprocess_input
 from skimage.feature import graycomatrix, graycoprops
@@ -42,10 +41,8 @@ model = load_model()
 uploaded_file = st.file_uploader("Upload Liver Ultrasound Image (PNG, JPG, BMP)", type=["png", "jpg", "jpeg", "bmp"])
 
 if uploaded_file is not None:
-       image = Image.open(uploaded_file).convert("RGB")
-    img_np = np.array(image)
-    gray = cv2.cvtColor(img_np, cv2.COLOR_RGB2GRAY)
-
+    file_bytes = np.frombuffer(uploaded_file.getvalue(), np.uint8)
+    gray = cv2.imdecode(file_bytes, cv2.IMREAD_GRAYSCALE)
     resized = cv2.resize(gray, (224, 224))
     enhanced = clahe.apply(resized)
     rgb = cv2.cvtColor(enhanced, cv2.COLOR_GRAY2RGB)
